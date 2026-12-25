@@ -1,0 +1,1712 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demand Planner</title>
+  <style>
+    @font-face {
+      font-family: "Digikala";
+      src: url("/static/fonts/digikala-variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist";
+      src: url("/static/fonts/geist-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("/static/fonts/geist-mono-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: dark;
+      --sidebar: #0f0f10;
+      --bg: #141415;
+      --card: #19191b;
+      --raised: #232325;
+      --hairline: rgba(237, 237, 237, 0.08);
+      --hairline-strong: rgba(237, 237, 237, 0.14);
+      --text: #ededed;
+      --text-2: #a1a1a6;
+      --muted: #85858b;
+      --accent: #38bdf8;
+      --positive: #4cc38a;
+      --warning: #e5a93b;
+      --negative: #e5484d;
+      --scrollbar-thumb: #626268;
+      --scrollbar-thumb-hover: #7e7e86;
+      --scrollbar-track: transparent;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --sans: "Geist", "Digikala", system-ui, -apple-system, sans-serif;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    @supports not (scrollbar-color: auto) {
+      * {
+        scrollbar-width: auto;
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-button {
+        display: none;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--scrollbar-thumb-hover);
+      }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 264px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside {
+      background: var(--sidebar);
+      border-left: 1px solid var(--hairline);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 36px;
+      padding: 0 4px;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--raised);
+      border: 1px solid var(--hairline-strong);
+      display: grid;
+      place-items: center;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-group {
+      display: grid;
+      gap: 6px;
+    }
+
+    .group-label {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 8px;
+      margin-bottom: 2px;
+    }
+
+    .nav-btn, .sku-item {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: right;
+      font-family: inherit;
+      font-size: 13px;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .nav-left, .sku-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .nav-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--muted);
+    }
+
+    .nav-btn:hover, .sku-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .nav-btn.active, .sku-item.active {
+      background: var(--raised);
+      border-color: var(--hairline-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .nav-btn.active svg { color: var(--text); }
+
+    .sku-item { height: 40px; }
+
+    .sku-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .sku-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--positive);
+      flex-shrink: 0;
+    }
+    .status-dot.watch { background: var(--warning); }
+    .status-dot.risk { background: var(--negative); }
+
+    /* Planning controls */
+    .control-stack {
+      display: grid;
+      gap: 12px;
+      padding: 0 4px;
+    }
+
+    .field { display: grid; gap: 6px; }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .field-val {
+      font-family: var(--mono);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+    }
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+    .seg button {
+      height: 28px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .seg button.active {
+      background: var(--raised);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--text);
+      cursor: pointer;
+    }
+
+    input[type="number"], .text-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"] { font-family: var(--mono); }
+
+    input:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Buttons */
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--raised);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), transform 120ms var(--ease);
+    }
+    .btn:hover { border-color: var(--hairline-strong); background: #2a2a2d; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 400; }
+    .btn-primary { background: var(--text); color: #0f0f10; border-color: var(--text); }
+    .btn-primary:hover { background: #dcdce0; border-color: #dcdce0; }
+
+    /* Main workspace */
+    main {
+      padding: 24px 32px;
+      max-width: 1480px;
+      width: 100%;
+      display: grid;
+      gap: 20px;
+      align-content: start;
+    }
+
+    .view {
+      display: grid;
+      gap: 20px;
+      animation: fadeRise 280ms var(--ease);
+    }
+    @keyframes fadeRise {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      min-height: 44px;
+    }
+
+    .title-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+    }
+
+    .sku-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 2px 8px;
+      direction: ltr;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.1;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      text-align: right;
+    }
+    .kpi-delta { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .good { color: var(--positive); }
+    .warn { color: var(--warning); }
+    .bad { color: var(--negative); }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title { margin: 0; font-size: 14px; font-weight: 500; }
+
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 4px;
+    }
+    .tabs button {
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .tabs button.active { background: var(--raised); color: var(--text); }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+    .swatch-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+    .chart-wrap { position: relative; width: 100%; height: 340px; }
+    #chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--sidebar);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text);
+      display: grid;
+      gap: 4px;
+      min-width: 160px;
+      opacity: 0;
+      transition: opacity 100ms var(--ease);
+      font-variant-numeric: tabular-nums;
+      z-index: 10;
+    }
+    .tooltip-date { font-family: var(--mono); font-size: 11px; color: var(--muted); direction: ltr; text-align: right; }
+    .tooltip-row { display: flex; justify-content: space-between; gap: 12px; }
+    .tooltip-row span:last-child { font-family: var(--mono); direction: ltr; }
+
+    /* Inventory position bar */
+    .inv-track {
+      position: relative;
+      height: 12px;
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .inv-seg { position: absolute; top: 0; bottom: 0; }
+    .inv-marker { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+    .inv-meta { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 12px;
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--hairline);
+      text-align: right;
+    }
+    td {
+      padding: 11px 8px;
+      border-bottom: 1px solid var(--hairline);
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.clickable { cursor: pointer; transition: background-color 120ms var(--ease); }
+    tr.clickable:hover td { background: rgba(255, 255, 255, 0.03); color: var(--text); }
+    td.num { font-family: var(--mono); direction: ltr; text-align: left; color: var(--text); }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .feature-list, .share-list { display: grid; gap: 12px; }
+    .feature-row {
+      display: grid;
+      grid-template-columns: 136px minmax(0, 1fr) 48px;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .share-row {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr) 72px;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .feature-name { font-family: var(--mono); color: var(--text-2); direction: ltr; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+    .bar-fill-green { background: var(--positive); }
+    .feature-pct { font-family: var(--mono); color: var(--muted); text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+
+    /* AI Analyst */
+    .ai-form { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ai-input { flex: 1 1 260px; }
+    .quick-prompts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ai-output {
+      white-space: pre-wrap;
+      line-height: 1.85;
+      font-size: 13px;
+      color: var(--text-2);
+      border-top: 1px solid var(--hairline);
+      padding-top: 12px;
+      unicode-bidi: plaintext;
+    }
+
+    /* Data Lab Dropzone */
+    .dropzone {
+      border: 1px dashed var(--hairline-strong);
+      border-radius: 12px;
+      background: var(--bg);
+      padding: 40px 24px;
+      text-align: center;
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+      color: var(--text-2);
+      transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    .error-banner {
+      background: rgba(229, 72, 77, 0.1);
+      border: 1px solid rgba(229, 72, 77, 0.32);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 1024px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; border-left: none; border-bottom: 1px solid var(--hairline); }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bottom-grid { grid-template-columns: 1fr; }
+      main { padding: 16px; }
+    }
+
+    @media print {
+      aside, .topbar-actions, .tabs, .ai-form, .quick-prompts { display: none !important; }
+      .shell { display: block; }
+      body, .card, .kpi-card { background: #fff !important; color: #111 !important; border-color: #ddd !important; }
+      .kpi-label, td, th, .inv-meta { color: #333 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18" />
+            <path d="M7 14l4-4 4 3 5-6" />
+          </svg>
+        </div>
+        <span class="brand-name">Demand Planner</span>
+      </div>
+
+      <div class="nav-group">
+        <div class="group-label">بخش‌ها</div>
+        <button type="button" class="nav-btn active" data-view="overview">
+          <span class="nav-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>نمای کلی</span>
+          </span>
+        </button>
+        <button type="button" class="nav-btn" data-view="forecast">
+          <span class="nav-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>پیش‌بینی محصول</span>
+          </span>
+        </button>
+        <button type="button" class="nav-btn" data-view="datalab">
+          <span class="nav-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>آپلود و داده</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="group-label">محصولات</div>
+        <div id="sku-list" style="display:grid; gap:4px;"></div>
+      </div>
+
+      <div class="nav-group">
+        <div class="group-label">تنظیمات برنامه‌ریزی</div>
+        <div class="control-stack">
+          <div class="field">
+            <div class="field-row"><span>افق پیش‌بینی (روز)</span><span id="horizon-val" class="field-val">30</span></div>
+            <div class="seg" id="horizon-seg">
+              <button type="button" data-val="7">7</button>
+              <button type="button" data-val="14">14</button>
+              <button type="button" data-val="30" class="active">30</button>
+              <button type="button" data-val="60">60</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row"><span>زمان تأمین (Lead Time)</span><span id="lead-val" class="field-val">14d</span></div>
+            <input id="lead-slider" type="range" min="3" max="45" value="14" />
+          </div>
+
+          <div class="field">
+            <div class="field-row"><span>سطح خدمت (Service Level)</span><span id="sl-val" class="field-val">95%</span></div>
+            <div class="seg seg-3" id="sl-seg">
+              <button type="button" data-val="0.90">90%</button>
+              <button type="button" data-val="0.95" class="active">95%</button>
+              <button type="button" data-val="0.99">99%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row"><span>موجودی فعلی انبار</span></div>
+            <input id="stock-input" type="number" min="0" step="50" placeholder="خودکار" />
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <span>وضعیت مدل AI</span>
+        <span id="sidebar-ai" class="sku-code">—</span>
+      </div>
+    </aside>
+
+    <main>
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+      <!-- VIEW 1: PORTFOLIO OVERVIEW -->
+      <div id="view-overview" class="view">
+        <header class="topbar">
+          <div class="title-block">
+            <h1>نمای کلی سبد محصولات</h1>
+            <span id="ov-meta" class="sku-code">30d · LT 14d · SL 95%</span>
+          </div>
+          <div class="topbar-actions">
+            <button id="ov-print-btn" class="btn" type="button">گزارش چاپی / PDF</button>
+            <button id="ov-refresh-btn" class="btn btn-primary" type="button">به‌روزرسانی</button>
+          </div>
+        </header>
+
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">کل تقاضای پیش‌بینی‌شده</div>
+            <div id="ov-total-fc" class="kpi-value">—</div>
+            <div id="ov-total-fc-sub" class="kpi-delta">در افق ۳۰ روزه</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">میانگین دقت (MAPE)</div>
+            <div id="ov-avg-mape" class="kpi-value">—</div>
+            <div class="kpi-delta good">اعتبارسنجی Walk-Forward CV</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">سفارش پیشنهادی کل</div>
+            <div id="ov-total-order" class="kpi-value">—</div>
+            <div id="ov-risk-sub" class="kpi-delta">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ناهنجاری‌های فعال</div>
+            <div id="ov-total-anom" class="kpi-value">—</div>
+            <div class="kpi-delta">در ۱۵۰ روز گذشته</div>
+          </div>
+        </section>
+
+        <section class="bottom-grid">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">وضعیت ریسک و برنامه تأمین محصولات</h2>
+            </div>
+            <table id="overview-table">
+              <thead>
+                <tr>
+                  <th>محصول</th>
+                  <th>وضعیت</th>
+                  <th>تقاضای افق</th>
+                  <th>نقطه سفارش</th>
+                  <th>پوشش (روز)</th>
+                  <th>MAPE</th>
+                  <th>سفارش پیشنهادی</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">سهم تقاضای پیش‌بینی‌شده</h2>
+            </div>
+            <div id="share-list" class="share-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 2: SINGLE SKU FORECAST -->
+      <div id="view-forecast" class="view hidden">
+        <header class="topbar">
+          <div class="title-block">
+            <h1 id="page-title">—</h1>
+            <span id="page-sku" class="sku-code">—</span>
+            <span id="page-status" class="status-chip"><i class="status-dot"></i><span>—</span></span>
+          </div>
+          <div class="topbar-actions">
+            <button id="print-btn" class="btn" type="button">گزارش چاپی / PDF</button>
+            <button id="export-btn" class="btn btn-primary" type="button">خروجی CSV</button>
+          </div>
+        </header>
+
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">خطای پیش‌بینی (MAE)</div>
+            <div id="kpi-mae" class="kpi-value">—</div>
+            <div id="kpi-mae-delta" class="kpi-delta good">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">نقطه سفارش (ROP)</div>
+            <div id="kpi-rop" class="kpi-value">—</div>
+            <div id="kpi-ss" class="kpi-delta">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">پوشش موجودی (روز)</div>
+            <div id="kpi-doi" class="kpi-value">—</div>
+            <div id="kpi-doi-delta" class="kpi-delta">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ناهنجاری‌های اخیر</div>
+            <div id="kpi-anom" class="kpi-value">—</div>
+            <div class="kpi-delta">در ۱۵۰ روز گذشته</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="tabs" id="mode-tabs">
+                <button type="button" data-mode="forecast" class="active">پیش‌بینی تقاضا</button>
+                <button type="button" data-mode="backtest">اعتبارسنجی (Backtest)</button>
+              </div>
+              <div class="tabs" id="range-tabs">
+                <button type="button" data-range="60">60d</button>
+                <button type="button" data-range="150" class="active">150d</button>
+              </div>
+            </div>
+            <div class="legend" id="chart-legend"></div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart"></canvas>
+            <div id="tooltip" class="tooltip"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">موقعیت موجودی و آستانه سفارش</h2>
+            <span id="order-rec" class="kpi-delta">—</span>
+          </div>
+          <div class="inv-track">
+            <div id="inv-ss-bar" class="inv-seg" style="right:0; background:rgba(229,72,77,0.35);"></div>
+            <div id="inv-lt-bar" class="inv-seg" style="background:rgba(229,169,59,0.28);"></div>
+            <div id="inv-marker" class="inv-marker"></div>
+          </div>
+          <div class="inv-meta" id="inv-meta"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">تحلیل هوشمند برنامه تأمین</h2>
+            <span id="ai-provider" class="sku-code">—</span>
+          </div>
+          <div class="quick-prompts">
+            <button type="button" class="btn btn-sm" data-prompt="">خلاصه مدیریتی</button>
+            <button type="button" class="btn btn-sm" data-prompt="چرا و چه مقدار سفارش باید ثبت شود؟">برنامه سفارش</button>
+            <button type="button" class="btn btn-sm" data-prompt="جهش‌ها و ناهنجاری‌های اخیر چه معنایی برای انبار دارند؟">تحلیل ناهنجاری‌ها</button>
+          </div>
+          <form id="ai-form" class="ai-form">
+            <input id="ai-question" class="text-input ai-input" type="text" placeholder="سؤال درباره این پیش‌بینی" />
+            <button id="ai-btn" class="btn btn-primary" type="submit">تحلیل</button>
+          </form>
+          <div id="ai-output" class="ai-output hidden"></div>
+        </section>
+
+        <section class="bottom-grid">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">مقایسه مدل‌ها (Walk-Forward CV)</h2>
+              <span id="cv-badge" class="sku-code">5 folds</span>
+            </div>
+            <table id="models-table">
+              <thead>
+                <tr><th>مدل</th><th>MAE</th><th>RMSE</th><th>MAPE</th><th>Bias</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+
+            <h2 class="card-title" style="margin-top:8px;">ناهنجاری‌های شناسایی‌شده (IsolationForest)</h2>
+            <table id="anomalies-table">
+              <thead>
+                <tr><th>تاریخ</th><th>واقعی</th><th>مورد انتظار</th><th>انحراف</th><th>نوع</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">اهمیت ویژگی‌های مدل</h2>
+            </div>
+            <div id="features-list" class="feature-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 3: DATA LAB -->
+      <div id="view-datalab" class="view hidden">
+        <header class="topbar">
+          <div class="title-block">
+            <h1>آپلود و اعتبارسنجی داده</h1>
+            <span class="sku-code">date,demand</span>
+          </div>
+          <div class="topbar-actions">
+            <a href="/api/template.csv" download="demand_template.csv" class="btn">دانلود فایل نمونه CSV</a>
+          </div>
+        </header>
+
+        <section class="card">
+          <div id="dropzone" class="dropzone">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div>فایل CSV شامل ستون‌های <code>date</code> و <code>demand</code> را اینجا رها کنید</div>
+            <label class="btn btn-primary" style="cursor:pointer;">
+              انتخاب فایل CSV
+              <input id="csv-input" type="file" accept=".csv" class="hidden" />
+            </label>
+          </div>
+          <div id="csv-status" class="kpi-delta">حداقل ۴۵ ردیف روزانه نیاز است.</div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      view: "overview",
+      productId: "CG-BIO-101",
+      horizon: 30,
+      leadTime: 14,
+      serviceLevel: 0.95,
+      onHandStock: null,
+      mode: "forecast",
+      historyRange: 150,
+      data: null,
+      overview: null,
+      csvUpload: null,
+      chartPoints: [],
+    };
+
+    const skuListEl = document.getElementById("sku-list");
+    const canvas = document.getElementById("chart");
+    const tooltip = document.getElementById("tooltip");
+    const stockInput = document.getElementById("stock-input");
+    const errorBanner = document.getElementById("error-banner");
+    const aiForm = document.getElementById("ai-form");
+    const aiQuestion = document.getElementById("ai-question");
+    const aiBtn = document.getElementById("ai-btn");
+    const aiOutput = document.getElementById("ai-output");
+    const aiProvider = document.getElementById("ai-provider");
+    const sidebarAi = document.getElementById("sidebar-ai");
+
+    function showError(msg) {
+      if (!msg) {
+        errorBanner.classList.add("hidden");
+        errorBanner.textContent = "";
+      } else {
+        errorBanner.textContent = msg;
+        errorBanner.classList.remove("hidden");
+      }
+    }
+
+    function fmtNum(n, digits = 1) {
+      return Number(n).toLocaleString("en-US", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    function statusMeta(status) {
+      if (status === "risk") return { cls: "risk", label: "ریسک کمبود" };
+      if (status === "watch") return { cls: "watch", label: "نیاز به پایش" };
+      return { cls: "", label: "پایدار" };
+    }
+
+    function switchView(viewName) {
+      state.view = viewName;
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.view === viewName);
+      });
+      document.getElementById("view-overview").classList.toggle("hidden", viewName !== "overview");
+      document.getElementById("view-forecast").classList.toggle("hidden", viewName !== "forecast");
+      document.getElementById("view-datalab").classList.toggle("hidden", viewName !== "datalab");
+      if (viewName === "forecast" && state.data) {
+        requestAnimationFrame(() => drawChart(state.data));
+      }
+    }
+
+    async function loadProducts() {
+      const res = await fetch("/api/products");
+      const json = await res.json();
+      skuListEl.replaceChildren();
+      for (const p of json.products || []) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `sku-item${p.product_id === state.productId && !state.csvUpload ? " active" : ""}`;
+        btn.dataset.pid = p.product_id;
+
+        const left = document.createElement("span");
+        left.className = "sku-left";
+        const dot = document.createElement("i");
+        dot.className = "status-dot";
+        const name = document.createElement("span");
+        name.className = "sku-title";
+        name.textContent = p.product_name;
+        left.append(dot, name);
+
+        const meta = document.createElement("span");
+        meta.className = "sku-meta";
+        meta.textContent = fmtNum(p.avg_7d, 0);
+
+        btn.append(left, meta);
+        btn.addEventListener("click", () => {
+          state.csvUpload = null;
+          state.productId = p.product_id;
+          state.onHandStock = null;
+          stockInput.value = "";
+          skuListEl.querySelectorAll(".sku-item").forEach((el) => el.classList.remove("active"));
+          btn.classList.add("active");
+          switchView("forecast");
+          fetchForecast();
+        });
+        skuListEl.appendChild(btn);
+      }
+    }
+
+    async function fetchOverview() {
+      try {
+        showError("");
+        const qs = new URLSearchParams({
+          horizon: String(state.horizon),
+          lead_time_days: String(state.leadTime),
+          service_level: String(state.serviceLevel),
+        });
+        const res = await fetch(`/api/overview?${qs.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "خطا در بارگذاری نمای کلی");
+        state.overview = data;
+        renderOverview(data);
+      } catch (err) {
+        showError(String(err.message || err));
+      }
+    }
+
+    function renderOverview(ov) {
+      document.getElementById("ov-meta").textContent = `${ov.horizon_days}d · LT ${ov.lead_time_days}d · SL ${Math.round(ov.service_level * 100)}%`;
+      document.getElementById("ov-total-fc").textContent = fmtNum(ov.total_forecast_units, 0);
+      document.getElementById("ov-total-fc-sub").textContent = `در افق ${ov.horizon_days} روزه (${ov.total_skus} محصول)`;
+      document.getElementById("ov-avg-mape").textContent = `${fmtNum(ov.avg_mape_pct, 2)}%`;
+      document.getElementById("ov-total-order").textContent = fmtNum(ov.total_recommended_order, 0);
+      document.getElementById("ov-risk-sub").textContent = `ریسک: ${ov.status_counts.risk || 0} · پایش: ${ov.status_counts.watch || 0} · پایدار: ${ov.status_counts.ok || 0}`;
+      document.getElementById("ov-total-anom").textContent = String(ov.total_recent_anomalies);
+
+      const tbody = document.querySelector("#overview-table tbody");
+      tbody.replaceChildren();
+      const shareList = document.getElementById("share-list");
+      shareList.replaceChildren();
+      const maxFc = Math.max(...ov.items.map((i) => i.forecast_total), 1);
+
+      for (const item of ov.items) {
+        const sm = statusMeta(item.status);
+        const sideDot = skuListEl.querySelector(`.sku-item[data-pid="${item.product_id}"] .status-dot`);
+        if (sideDot) sideDot.className = `status-dot ${sm.cls}`.trim();
+
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.addEventListener("click", () => {
+          state.csvUpload = null;
+          state.productId = item.product_id;
+          state.onHandStock = null;
+          stockInput.value = "";
+          skuListEl.querySelectorAll(".sku-item").forEach((el) => {
+            el.classList.toggle("active", el.dataset.pid === item.product_id);
+          });
+          switchView("forecast");
+          fetchForecast();
+        });
+
+        const tdProd = document.createElement("td");
+        tdProd.textContent = item.product_name;
+        tdProd.style.color = "#ededed";
+
+        const tdStat = document.createElement("td");
+        const chip = document.createElement("span");
+        chip.className = "status-chip";
+        const d = document.createElement("i");
+        d.className = `status-dot ${sm.cls}`.trim();
+        const t = document.createElement("span");
+        t.textContent = sm.label;
+        chip.append(d, t);
+        tdStat.appendChild(chip);
+
+        const vals = [
+          fmtNum(item.forecast_total, 0),
+          fmtNum(item.reorder_point, 0),
+          fmtNum(item.days_of_inventory, 1),
+          `${fmtNum(item.mape_pct, 2)}%`,
+          fmtNum(item.recommended_order_qty, 0),
+        ];
+        tr.append(tdProd, tdStat);
+        for (const v of vals) {
+          const td = document.createElement("td");
+          td.className = "num";
+          td.textContent = v;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+
+        const sRow = document.createElement("div");
+        sRow.className = "share-row";
+        const sName = document.createElement("span");
+        sName.className = "sku-title";
+        sName.textContent = item.product_name;
+        const sTrack = document.createElement("div");
+        sTrack.className = "bar-track";
+        const sFill = document.createElement("div");
+        sFill.className = "bar-fill bar-fill-green";
+        sFill.style.width = `${Math.round((item.forecast_total / maxFc) * 100)}%`;
+        sTrack.appendChild(sFill);
+        const sPct = document.createElement("span");
+        sPct.className = "feature-pct";
+        sPct.textContent = `${Math.round((item.forecast_total / Math.max(1, ov.total_forecast_units)) * 100)}%`;
+        sRow.append(sName, sTrack, sPct);
+        shareList.appendChild(sRow);
+      }
+    }
+
+    async function fetchForecast() {
+      try {
+        showError("");
+        let res;
+        if (state.csvUpload) {
+          res = await fetch("/api/forecast/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              filename: state.csvUpload.filename,
+              content: state.csvUpload.content,
+              horizon: state.horizon,
+              lead_time_days: state.leadTime,
+              service_level: state.serviceLevel,
+              on_hand_stock: state.onHandStock,
+            }),
+          });
+        } else {
+          const qs = new URLSearchParams({
+            product_id: state.productId,
+            horizon: String(state.horizon),
+            lead_time_days: String(state.leadTime),
+            service_level: String(state.serviceLevel),
+          });
+          if (state.onHandStock !== null) qs.set("on_hand_stock", String(state.onHandStock));
+          res = await fetch(`/api/forecast?${qs.toString()}`);
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "خطا در محاسبه پیش‌بینی");
+        state.data = data;
+        renderForecast(data);
+      } catch (err) {
+        showError(String(err.message || err));
+      }
+    }
+
+    function renderForecast(d) {
+      document.getElementById("page-title").textContent = d.product_name;
+      document.getElementById("page-sku").textContent = d.product_id;
+
+      const sm = statusMeta(d.inventory.status);
+      const statusEl = document.getElementById("page-status");
+      statusEl.replaceChildren();
+      const dot = document.createElement("i");
+      dot.className = `status-dot ${sm.cls}`.trim();
+      const txt = document.createElement("span");
+      txt.textContent = sm.label;
+      statusEl.append(dot, txt);
+
+      const sideDot = skuListEl.querySelector(`.sku-item[data-pid="${d.product_id}"] .status-dot`);
+      if (sideDot) sideDot.className = `status-dot ${sm.cls}`.trim();
+
+      document.getElementById("kpi-mae").textContent = fmtNum(d.metrics.xgboost.mae, 1);
+      const imp = d.metrics.mae_improvement_pct;
+      const deltaEl = document.getElementById("kpi-mae-delta");
+      deltaEl.textContent = `${imp >= 0 ? "+" : ""}${fmtNum(imp, 1)}% بهتر از Baseline`;
+      deltaEl.className = `kpi-delta ${imp >= 0 ? "good" : "bad"}`;
+
+      document.getElementById("kpi-rop").textContent = fmtNum(d.inventory.reorder_point, 0);
+      document.getElementById("kpi-ss").textContent = `ذخیره احتیاطی: ${fmtNum(d.inventory.safety_stock, 0)}`;
+
+      document.getElementById("kpi-doi").textContent = fmtNum(d.inventory.days_of_inventory, 1);
+      const doiDelta = document.getElementById("kpi-doi-delta");
+      doiDelta.textContent = `زمان تأمین: ${d.inventory.lead_time_days} روز`;
+      doiDelta.className = `kpi-delta ${d.inventory.status === "risk" ? "bad" : d.inventory.status === "watch" ? "warn" : "good"}`;
+
+      document.getElementById("kpi-anom").textContent = String(d.recent_anomaly_count);
+
+      const inv = d.inventory;
+      const trackMax = Math.max(inv.reorder_point * 1.6, inv.on_hand_stock * 1.15, 1);
+      document.getElementById("inv-ss-bar").style.width = `${(inv.safety_stock / trackMax) * 100}%`;
+      const ltBar = document.getElementById("inv-lt-bar");
+      ltBar.style.right = `${(inv.safety_stock / trackMax) * 100}%`;
+      ltBar.style.width = `${(inv.lead_time_demand / trackMax) * 100}%`;
+      document.getElementById("inv-marker").style.right = `calc(${Math.max(1, Math.min(99, (inv.on_hand_stock / trackMax) * 100))}% - 1px)`;
+
+      document.getElementById("order-rec").textContent = inv.recommended_order_qty > 0
+        ? `پیشنهاد سفارش: ${fmtNum(inv.recommended_order_qty, 0)} واحد`
+        : "نیاز به سفارش فوری نیست";
+
+      const invMeta = document.getElementById("inv-meta");
+      invMeta.replaceChildren();
+      for (const [k, v] of [
+        ["موجودی فعلی", fmtNum(inv.on_hand_stock, 0)],
+        ["ذخیره احتیاطی (SS)", fmtNum(inv.safety_stock, 0)],
+        ["مصرف دوره تأمین (LTD)", fmtNum(inv.lead_time_demand, 0)],
+        ["نقطه سفارش (ROP)", fmtNum(inv.reorder_point, 0)],
+      ]) {
+        const s = document.createElement("span");
+        s.textContent = `${k}: ${v}`;
+        invMeta.appendChild(s);
+      }
+
+      document.getElementById("cv-badge").textContent = `${d.cv_splits} folds`;
+      const mBody = document.querySelector("#models-table tbody");
+      mBody.replaceChildren();
+      for (const [label, m] of [
+        ["Residual XGBoost (L1)", d.metrics.xgboost],
+        ["Seasonal Naive (lag_7)", d.metrics.baseline_seasonal_naive],
+        ["Rolling Mean (7d)", d.metrics.baseline_rolling_mean_7],
+      ]) {
+        const tr = document.createElement("tr");
+        const tdName = document.createElement("td");
+        tdName.textContent = label;
+        if (label.startsWith("Residual")) tdName.style.color = "#ededed";
+        tr.appendChild(tdName);
+        for (const val of [fmtNum(m.mae, 2), fmtNum(m.rmse, 2), `${fmtNum(m.mape_pct, 2)}%`, fmtNum(m.bias, 2)]) {
+          const td = document.createElement("td");
+          td.className = "num";
+          td.textContent = val;
+          tr.appendChild(td);
+        }
+        mBody.appendChild(tr);
+      }
+
+      const aBody = document.querySelector("#anomalies-table tbody");
+      aBody.replaceChildren();
+      for (const a of (d.anomalies || []).slice(-6).reverse()) {
+        const tr = document.createElement("tr");
+        const cells = [
+          [a.date, "num"],
+          [fmtNum(a.actual, 0), "num"],
+          [fmtNum(a.expected, 0), "num"],
+          [`${a.delta_pct >= 0 ? "+" : ""}${fmtNum(a.delta_pct, 0)}%`, "num"],
+          [a.kind === "spike" ? "جهش" : "افت", a.kind === "spike" ? "bad" : "warn"],
+        ];
+        for (const [text, cls] of cells) {
+          const td = document.createElement("td");
+          td.className = cls;
+          td.textContent = text;
+          tr.appendChild(td);
+        }
+        aBody.appendChild(tr);
+      }
+
+      const fList = document.getElementById("features-list");
+      fList.replaceChildren();
+      const maxImp = Math.max(...(d.top_features || []).map((f) => f.importance), 0.01);
+      for (const f of d.top_features || []) {
+        const row = document.createElement("div");
+        row.className = "feature-row";
+        const name = document.createElement("span");
+        name.className = "feature-name";
+        name.textContent = f.feature;
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = `${Math.round((f.importance / maxImp) * 100)}%`;
+        track.appendChild(fill);
+        const pct = document.createElement("span");
+        pct.className = "feature-pct";
+        pct.textContent = `${(f.importance * 100).toFixed(1)}%`;
+        row.append(name, track, pct);
+        fList.appendChild(row);
+      }
+
+      renderLegend();
+      drawChart(d);
+    }
+
+    function renderLegend() {
+      const el = document.getElementById("chart-legend");
+      el.replaceChildren();
+      const items = state.mode === "forecast"
+        ? [
+            { type: "line", color: "#38bdf8", text: "داده واقعی" },
+            { type: "line", color: "#4cc38a", text: "پیش‌بینی XGBoost" },
+            { type: "dot", color: "#e5484d", text: "ناهنجاری" },
+          ]
+        : [
+            { type: "line", color: "#38bdf8", text: "واقعی" },
+            { type: "line", color: "#4cc38a", text: "XGBoost" },
+            { type: "line", color: "#85858b", text: "Baseline (lag_7)" },
+          ];
+      for (const it of items) {
+        const wrap = document.createElement("span");
+        wrap.className = "legend-item";
+        const mark = document.createElement("i");
+        mark.className = it.type === "dot" ? "swatch-dot" : "swatch";
+        mark.style.background = it.color;
+        const lbl = document.createElement("span");
+        lbl.textContent = it.text;
+        wrap.append(mark, lbl);
+        el.appendChild(wrap);
+      }
+    }
+
+    function drawChart(d, hoverIndex = -1) {
+      if (!d) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const W = Math.max(300, rect.width);
+      const H = Math.max(260, rect.height);
+      if (W < 50) return;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { top: 16, right: 16, bottom: 28, left: 48 };
+      let pts = [];
+      let allVals = [];
+
+      if (state.mode === "forecast") {
+        const h = (d.history || []).slice(-state.historyRange);
+        const f = d.forecast || [];
+        pts = [
+          ...h.map((p) => ({ date: p.date, kind: "hist", actual: p.demand, isAnomaly: p.is_anomaly })),
+          ...f.map((p) => ({ date: p.date, kind: "fc", predicted: p.predicted, lower: p.lower, upper: p.upper })),
+        ];
+        allVals = [
+          ...h.map((p) => p.demand),
+          ...f.map((p) => p.upper),
+          ...f.map((p) => p.lower),
+        ];
+      } else {
+        pts = (d.backtest || []).slice(-state.historyRange).map((p) => ({
+          date: p.date,
+          kind: "bt",
+          actual: p.actual,
+          predicted: p.xgboost,
+          baseline: p.baseline,
+        }));
+        allVals = pts.flatMap((p) => [p.actual, p.predicted, p.baseline]);
+      }
+
+      state.chartPoints = pts;
+      if (!pts.length) return;
+
+      const minV = Math.min(...allVals) * 0.92;
+      const maxV = Math.max(...allVals) * 1.06;
+      const xOf = (i) => pad.left + (i / Math.max(1, pts.length - 1)) * (W - pad.left - pad.right);
+      const yOf = (v) => pad.top + (1 - (v - minV) / Math.max(1, maxV - minV)) * (H - pad.top - pad.bottom);
+
+      ctx.strokeStyle = "rgba(237,237,237,0.06)";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#85858b";
+      ctx.font = "11px 'Geist Mono', ui-monospace, monospace";
+      for (let g = 0; g <= 4; g++) {
+        const val = minV + (g / 4) * (maxV - minV);
+        const y = yOf(val);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(Math.round(val).toString(), 4, y + 4);
+      }
+
+      if (state.mode === "forecast") {
+        const splitIdx = pts.filter((p) => p.kind === "hist").length;
+        if (pts.length > splitIdx) {
+          ctx.fillStyle = "rgba(76, 195, 138, 0.14)";
+          ctx.beginPath();
+          for (let i = splitIdx; i < pts.length; i++) {
+            if (i === splitIdx) ctx.moveTo(xOf(i), yOf(pts[i].upper));
+            else ctx.lineTo(xOf(i), yOf(pts[i].upper));
+          }
+          for (let i = pts.length - 1; i >= splitIdx; i--) {
+            ctx.lineTo(xOf(i), yOf(pts[i].lower));
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (splitIdx > 0 && splitIdx < pts.length) {
+          ctx.strokeStyle = "rgba(237,237,237,0.14)";
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(splitIdx - 1), pad.top);
+          ctx.lineTo(xOf(splitIdx - 1), H - pad.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < splitIdx; i++) {
+          if (i === 0) ctx.moveTo(xOf(i), yOf(pts[i].actual));
+          else ctx.lineTo(xOf(i), yOf(pts[i].actual));
+        }
+        ctx.stroke();
+
+        if (splitIdx > 0 && splitIdx < pts.length) {
+          ctx.strokeStyle = "#4cc38a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(xOf(splitIdx - 1), yOf(pts[splitIdx - 1].actual));
+          for (let i = splitIdx; i < pts.length; i++) {
+            ctx.lineTo(xOf(i), yOf(pts[i].predicted));
+          }
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#e5484d";
+        for (let i = 0; i < splitIdx; i++) {
+          if (pts[i].isAnomaly) {
+            ctx.beginPath();
+            ctx.arc(xOf(i), yOf(pts[i].actual), 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        ctx.strokeStyle = "#85858b";
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p.baseline)) : ctx.lineTo(xOf(i), yOf(p.baseline))));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p.actual)) : ctx.lineTo(xOf(i), yOf(p.actual))));
+        ctx.stroke();
+
+        ctx.strokeStyle = "#4cc38a";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p.predicted)) : ctx.lineTo(xOf(i), yOf(p.predicted))));
+        ctx.stroke();
+      }
+
+      if (hoverIndex >= 0 && hoverIndex < pts.length) {
+        const hx = xOf(hoverIndex);
+        const hp = pts[hoverIndex];
+        ctx.strokeStyle = "rgba(237,237,237,0.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, H - pad.bottom);
+        ctx.stroke();
+
+        const drawDot = (val, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(hx, yOf(val), 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#19191b";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        };
+        if (hp.kind === "hist") drawDot(hp.actual, hp.isAnomaly ? "#e5484d" : "#38bdf8");
+        else if (hp.kind === "fc") drawDot(hp.predicted, "#4cc38a");
+        else {
+          drawDot(hp.actual, "#38bdf8");
+          drawDot(hp.predicted, "#4cc38a");
+        }
+      }
+
+      ctx.fillStyle = "#85858b";
+      ctx.fillText(pts[0].date, pad.left, H - 8);
+      ctx.fillText(pts[pts.length - 1].date, W - pad.right - 72, H - 8);
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const pts = state.chartPoints;
+      if (!pts.length || !state.data) return;
+      const rect = canvas.getBoundingClientRect();
+      const padLeft = 48;
+      const padRight = 16;
+      const relX = e.clientX - rect.left;
+      const idx = Math.max(0, Math.min(pts.length - 1, Math.round(((relX - padLeft) / Math.max(1, rect.width - padLeft - padRight)) * (pts.length - 1))));
+      drawChart(state.data, idx);
+      const p = pts[idx];
+
+      tooltip.replaceChildren();
+      const dt = document.createElement("div");
+      dt.className = "tooltip-date";
+      dt.textContent = p.date;
+      tooltip.appendChild(dt);
+
+      const addRow = (lbl, val) => {
+        const r = document.createElement("div");
+        r.className = "tooltip-row";
+        const a = document.createElement("span");
+        a.textContent = lbl;
+        const b = document.createElement("span");
+        b.textContent = val;
+        r.append(a, b);
+        tooltip.appendChild(r);
+      };
+
+      if (p.kind === "hist") {
+        addRow("واقعی", fmtNum(p.actual, 1));
+        if (p.isAnomaly) addRow("وضعیت", "ناهنجاری");
+      } else if (p.kind === "fc") {
+        addRow("پیش‌بینی", fmtNum(p.predicted, 1));
+        addRow("بازه اطمینان", `${fmtNum(p.lower, 0)}–${fmtNum(p.upper, 0)}`);
+      } else {
+        addRow("واقعی", fmtNum(p.actual, 1));
+        addRow("XGBoost", fmtNum(p.predicted, 1));
+        addRow("Baseline", fmtNum(p.baseline, 1));
+      }
+
+      tooltip.style.left = `${Math.min(rect.width - 175, Math.max(12, relX + 12))}px`;
+      tooltip.style.top = "18px";
+      tooltip.style.opacity = "1";
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      tooltip.style.opacity = "0";
+      if (state.data) drawChart(state.data, -1);
+    });
+
+    async function runAiAnalysis(customQuestion) {
+      aiBtn.disabled = true;
+      aiOutput.textContent = "در حال تحلیل داده‌ها...";
+      aiOutput.classList.remove("hidden");
+      try {
+        const res = await fetch("/api/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_id: state.productId,
+            horizon: state.horizon,
+            lead_time_days: state.leadTime,
+            service_level: state.serviceLevel,
+            on_hand_stock: state.onHandStock,
+            question: customQuestion,
+            csv_filename: state.csvUpload ? state.csvUpload.filename : null,
+            csv_content: state.csvUpload ? state.csvUpload.content : null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "خطا در تحلیل هوشمند");
+        aiProvider.textContent = data.provider;
+        sidebarAi.textContent = data.provider;
+        aiOutput.textContent = data.analysis;
+      } catch (err) {
+        aiOutput.textContent = String(err.message || err);
+      } finally {
+        aiBtn.disabled = false;
+      }
+    }
+
+    async function handleCsvFile(file) {
+      if (!file) return;
+      const content = await file.text();
+      state.csvUpload = { filename: file.name, content };
+      document.getElementById("csv-status").textContent = `در حال پردازش ${file.name}...`;
+      skuListEl.querySelectorAll(".sku-item").forEach((el) => el.classList.remove("active"));
+      switchView("forecast");
+      await fetchForecast();
+      document.getElementById("csv-status").textContent = `فایل ${file.name} بارگذاری شد.`;
+    }
+
+    // Event bindings
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchView(btn.dataset.view);
+        if (btn.dataset.view === "overview") fetchOverview();
+        if (btn.dataset.view === "forecast" && !state.data) fetchForecast();
+      });
+    });
+
+    document.getElementById("horizon-seg").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.horizon = Number(btn.dataset.val);
+      document.getElementById("horizon-val").textContent = String(state.horizon);
+      document.querySelectorAll("#horizon-seg button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      fetchOverview();
+      if (state.view === "forecast") fetchForecast();
+    });
+
+    document.getElementById("sl-seg").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.serviceLevel = Number(btn.dataset.val);
+      document.getElementById("sl-val").textContent = `${Math.round(state.serviceLevel * 100)}%`;
+      document.querySelectorAll("#sl-seg button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      fetchOverview();
+      if (state.view === "forecast") fetchForecast();
+    });
+
+    const leadSlider = document.getElementById("lead-slider");
+    leadSlider.addEventListener("input", () => {
+      document.getElementById("lead-val").textContent = `${leadSlider.value}d`;
+    });
+    leadSlider.addEventListener("change", () => {
+      state.leadTime = Number(leadSlider.value);
+      fetchOverview();
+      if (state.view === "forecast") fetchForecast();
+    });
+
+    stockInput.addEventListener("change", () => {
+      const raw = stockInput.value.trim();
+      state.onHandStock = raw === "" ? null : Math.max(0, Number(raw));
+      if (state.view === "forecast") fetchForecast();
+    });
+
+    document.getElementById("mode-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.mode = btn.dataset.mode;
+      document.querySelectorAll("#mode-tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderLegend();
+      if (state.data) drawChart(state.data);
+    });
+
+    document.getElementById("range-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.historyRange = Number(btn.dataset.range);
+      document.querySelectorAll("#range-tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (state.data) drawChart(state.data);
+    });
+
+    document.querySelectorAll(".quick-prompts button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aiQuestion.value = btn.dataset.prompt || "";
+        runAiAnalysis(btn.dataset.prompt || "");
+      });
+    });
+
+    aiForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runAiAnalysis(aiQuestion.value.trim());
+    });
+
+    document.getElementById("ov-refresh-btn").addEventListener("click", fetchOverview);
+    document.getElementById("ov-print-btn").addEventListener("click", () => window.print());
+    document.getElementById("print-btn").addEventListener("click", () => window.print());
+
+    document.getElementById("export-btn").addEventListener("click", () => {
+      if (!state.data || !state.data.forecast) return;
+      const lines = ["date,predicted,lower,upper"];
+      for (const p of state.data.forecast) {
+        lines.push(`${p.date},${p.predicted},${p.lower},${p.upper}`);
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.data.product_id}_forecast.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const csvInput = document.getElementById("csv-input");
+    csvInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      handleCsvFile(file);
+      e.target.value = "";
+    });
+
+    const dropzone = document.getElementById("dropzone");
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handleCsvFile(file);
+    });
+
+    new ResizeObserver(() => {
+      if (state.view === "forecast" && state.data) drawChart(state.data);
+    }).observe(canvas.parentElement);
+
+    (async () => {
+      try {
+        const h = await fetch("/health");
+        const hj = await h.json();
+        aiProvider.textContent = hj.ai_provider || "mock";
+        sidebarAi.textContent = hj.ai_provider || "mock";
+      } catch (_) {}
+      await loadProducts();
+      await fetchOverview();
+    })();
+  </script>
+</body>
+</html>

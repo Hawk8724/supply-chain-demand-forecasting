@@ -32,3 +32,11 @@ Open `http://127.0.0.1:8000`.
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+## Contributing
+
+Contributions are welcome! Please open a pull request from a feature branch and ensure tests pass before merging:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
